@@ -82,6 +82,7 @@ export type CategorySlice = {
   categoryId?: string; // per il drill-down su /movimenti (assente per "Altre")
   isOther?: boolean;
   hidden?: string[]; // nomi categorie aggregate (per tooltip "Altre")
+  hiddenIds?: string[]; // id categorie aggregate (per drill-down "Altre")
 };
 
 export type BudgetRow = {
@@ -380,6 +381,7 @@ export async function loadDashboard(
         pct: total > 0 ? altreSum / total : 0,
         isOther: true,
         hidden: rest.map((r) => r.name),
+        hiddenIds: rest.map((r) => r.id),
       });
     }
     return slices;

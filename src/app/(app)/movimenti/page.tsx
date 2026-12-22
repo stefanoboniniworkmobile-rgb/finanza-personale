@@ -23,6 +23,7 @@ type SearchParams = Promise<{
   period?: string; // "YYYY-MM" oppure "all"
   conto?: string;
   cat?: string;
+  cats?: string; // lista di categoryId separate da virgola (drill-down "Altre")
   mod?: string;
   tipo?: "income" | "expense" | "all";
   q?: string;
@@ -51,6 +52,12 @@ export default async function MovimentiPage(props: { searchParams: SearchParams 
       : "all";
   const conto = sp.conto ?? "all";
   const cat = sp.cat ?? "all";
+  // Lista categorie (drill-down "Altre" dal grafico dashboard): usata solo se
+  // non è selezionata una singola categoria.
+  const cats =
+    cat === "all" && typeof sp.cats === "string"
+      ? sp.cats.split(",").map((s) => s.trim()).filter(Boolean)
+      : [];
   const mod = sp.mod ?? "all";
   const tipo = sp.tipo ?? "all";
   const q = (sp.q ?? "").trim();
@@ -98,6 +105,7 @@ export default async function MovimentiPage(props: { searchParams: SearchParams 
   }
   if (conto !== "all") where.bankAccountId = conto;
   if (cat !== "all") where.categoryId = cat;
+  else if (cats.length > 0) where.categoryId = { in: cats };
   if (mod !== "all") where.paymentMethodId = mod;
   if (tipo !== "all") where.type = tipo;
   if (q) where.description = { contains: q };

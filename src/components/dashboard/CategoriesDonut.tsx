@@ -14,8 +14,12 @@ type Mode = "expense" | "income";
 /** Link alla pagina Movimenti filtrata per questa voce (categoria + periodo + tipo). */
 function sliceHref(s: CategorySlice, mode: Mode, period: string): string {
   const p = new URLSearchParams({ period, tipo: mode });
-  // "Altre" non ha una singola categoria → mostra tutto il tipo nel periodo.
-  if (s.categoryId && !s.isOther) p.set("cat", s.categoryId);
+  if (s.isOther) {
+    // "Altre" = tutte le categorie oltre le top 6 → filtra sull'elenco dei loro id.
+    if (s.hiddenIds && s.hiddenIds.length > 0) p.set("cats", s.hiddenIds.join(","));
+  } else if (s.categoryId) {
+    p.set("cat", s.categoryId);
+  }
   return `/movimenti?${p.toString()}`;
 }
 
