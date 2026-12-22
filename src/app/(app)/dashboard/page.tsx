@@ -84,8 +84,10 @@ export default async function DashboardPage(props: { searchParams: SearchParams 
             </div>
             <div className="lg:col-span-4">
               <CategoriesDonut
-                slices={data.topCategories}
+                expenseSlices={data.topCategories}
+                incomeSlices={data.topCategoriesIncome}
                 totalUscite={data.kpi.uscitePeriod}
+                totalEntrate={data.kpi.entratePeriod}
                 period={period}
               />
             </div>

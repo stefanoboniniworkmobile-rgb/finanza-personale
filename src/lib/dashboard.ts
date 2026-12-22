@@ -47,7 +47,8 @@ export type DashboardData = {
 
   trend: TrendPoint[]; // ultimi 6 mesi compreso il periodo
 
-  topCategories: CategorySlice[]; // top 6 + Altre, sul periodo, solo uscite
+  topCategories: CategorySlice[]; // top 6 + Altre, sul periodo, uscite
+  topCategoriesIncome: CategorySlice[]; // top 6 + Altre, sul periodo, entrate
 
   budgetRows: BudgetRow[];
 
@@ -78,6 +79,7 @@ export type CategorySlice = {
   name: string;
   amount: number;
   pct: number;
+  categoryId?: string; // per il drill-down su /movimenti (assente per "Altre")
   isOther?: boolean;
   hidden?: string[]; // nomi categorie aggregate (per tooltip "Altre")
 };
@@ -234,6 +236,7 @@ export async function loadDashboard(
 
   // Per top categorie del periodo
   const catSpentPeriod: Record<string, number> = {};
+  const catIncomePeriod: Record<string, number> = {};
 
   // Per budget: totali mensili per categoria su tutti i mesi (per le modalità)
   const monthlyTotals: Record<string, Record<string, number>> = {};
@@ -278,8 +281,10 @@ export async function loadDashboard(
     if (visibleInDashboard) {
       if (inPeriod) {
         movimentiPeriod++;
-        if (t.type === "income") entratePeriod += t.amount;
-        else {
+        if (t.type === "income") {
+          entratePeriod += t.amount;
+          catIncomePeriod[t.categoryId] = (catIncomePeriod[t.categoryId] || 0) + t.amount;
+        } else {
           uscitePeriod += t.amount;
           catSpentPeriod[t.categoryId] = (catSpentPeriod[t.categoryId] || 0) + t.amount;
         }
@@ -348,30 +353,39 @@ export async function loadDashboard(
     netto: Math.round(trendAcc[ym].entrate - trendAcc[ym].uscite),
   }));
 
-  // ---------- TOP CATEGORIE (uscite del periodo) ----------
-  const catEntries = Object.entries(catSpentPeriod)
-    .map(([id, amt]) => ({ id, name: catById.get(id)?.name ?? "?", amount: amt }))
-    .sort((a, b) => b.amount - a.amount);
-  const topCategories: CategorySlice[] = [];
-  const top6 = catEntries.slice(0, 6);
-  const rest = catEntries.slice(6);
-  for (const c of top6) {
-    topCategories.push({
-      name: c.name,
-      amount: c.amount,
-      pct: uscitePeriod > 0 ? c.amount / uscitePeriod : 0,
-    });
-  }
-  if (rest.length > 0) {
-    const altreSum = rest.reduce((s, c) => s + c.amount, 0);
-    topCategories.push({
-      name: `Altre (${rest.length})`,
-      amount: altreSum,
-      pct: uscitePeriod > 0 ? altreSum / uscitePeriod : 0,
-      isOther: true,
-      hidden: rest.map((r) => r.name),
-    });
-  }
+  // ---------- TOP CATEGORIE (uscite / entrate del periodo) ----------
+  const buildTopCategories = (
+    byCat: Record<string, number>,
+    total: number,
+  ): CategorySlice[] => {
+    const entries = Object.entries(byCat)
+      .map(([id, amt]) => ({ id, name: catById.get(id)?.name ?? "?", amount: amt }))
+      .sort((a, b) => b.amount - a.amount);
+    const slices: CategorySlice[] = [];
+    const top6 = entries.slice(0, 6);
+    const rest = entries.slice(6);
+    for (const c of top6) {
+      slices.push({
+        name: c.name,
+        amount: c.amount,
+        pct: total > 0 ? c.amount / total : 0,
+        categoryId: c.id,
+      });
+    }
+    if (rest.length > 0) {
+      const altreSum = rest.reduce((s, c) => s + c.amount, 0);
+      slices.push({
+        name: `Altre (${rest.length})`,
+        amount: altreSum,
+        pct: total > 0 ? altreSum / total : 0,
+        isOther: true,
+        hidden: rest.map((r) => r.name),
+      });
+    }
+    return slices;
+  };
+  const topCategories = buildTopCategories(catSpentPeriod, uscitePeriod);
+  const topCategoriesIncome = buildTopCategories(catIncomePeriod, entratePeriod);
 
   // ---------- ACCOUNTS rows ----------
   const accountRows: AccountRow[] = accounts.map((a) => {
@@ -480,6 +494,7 @@ export async function loadDashboard(
     accounts: accountRows,
     trend,
     topCategories,
+    topCategoriesIncome,
     budgetRows,
     recent,
   };
